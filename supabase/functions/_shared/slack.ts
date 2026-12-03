@@ -51,9 +51,23 @@ function replaySuffix(email: string | null | undefined): string {
 // account created) from the app-facing routes. Lead messages are ANONYMOUS —
 // never put lead PII in Slack.
 
-export function fmtSubscriptionPaid(kind: 'initial' | 'renewal', email: string, amountCents: number, currency: string, isTest: boolean): string {
-  // Text kept identical to the pre-refactor stripe-webhook messages.
-  return `:moneybag: *${kind === 'initial' ? 'New subscription' : 'Renewal'}* — ${email} — ${money(amountCents, currency)}${isTest ? ' _(test)_' : ''}`;
+function emailAttrSuffix(emailAttr?: string | null, emailCampaign?: string | null): string {
+  if (emailAttr !== 'email') return '';
+  const campaign = (emailCampaign || '').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  return campaign ? ` — 📧 Email (${campaign})` : ' — 📧 Email';
+}
+
+export function fmtSubscriptionPaid(
+  kind: 'initial' | 'renewal',
+  email: string,
+  amountCents: number,
+  currency: string,
+  isTest: boolean,
+  emailAttr?: string | null,
+  emailCampaign?: string | null,
+): string {
+  // Text kept identical to the pre-refactor stripe-webhook messages (appends email tag only when attributed).
+  return `:moneybag: *${kind === 'initial' ? 'New subscription' : 'Renewal'}* — ${email} — ${money(amountCents, currency)}${emailAttrSuffix(emailAttr, emailCampaign)}${isTest ? ' _(test)_' : ''}`;
 }
 
 export function fmtUpsellPaid(upsellId: string, email: string, amountCents: number, currency: string, isTest: boolean): string {

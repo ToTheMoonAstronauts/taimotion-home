@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
         const email = inv.customer_email || await emailForUser(db, userId);
         await notifySlack(upsellId && kind.startsWith('upsell:')
           ? fmtUpsellPaid(upsellId, email, paidMinor, inv.currency, meta.test === '1')
-          : fmtSubscriptionPaid(kind === 'initial' ? 'initial' : 'renewal', email, paidMinor, inv.currency, paidMajor <= 2));
+          : fmtSubscriptionPaid(kind === 'initial' ? 'initial' : 'renewal', email, paidMinor, inv.currency, paidMajor <= 2, meta.email_attr, meta.email_campaign));
         // CAPI: acquisitions only (never renewals), never internal test checkouts, and a recurring
         // upsell's first invoice reports UpsellPurchase — see classifyInvoice for the reasoning.
         if (capiEvent) {

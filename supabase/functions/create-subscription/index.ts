@@ -18,6 +18,17 @@ const TEST_PRICE = 'price_1TrZZ53x0B891G8VBXmnt6vP';
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+function parseEmailAttrMeta(raw: unknown): Record<string, string> {
+  if (typeof raw !== 'string') return {};
+  const v = raw.trim().toLowerCase();
+  if (v === 'email') return { email_attr: 'email' };
+  if (v.startsWith('email:')) {
+    const campaign = v.slice('email:'.length).replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+    return campaign ? { email_attr: 'email', email_campaign: campaign } : { email_attr: 'email' };
+  }
+  return {};
+}
+
 // Resolve (create if needed) the auth user id for an email. Mirrors complete-order.
 async function resolveUser(db: ReturnType<typeof createClient>, email: string): Promise<{ id: string; created: boolean }> {
   const created = await db.auth.admin.createUser({ email, email_confirm: true });
@@ -34,7 +45,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
     const body = await req.json();
-    const { plan_id, quiz_session_id, promo_code, fbclid, fbclid_t } = body;
+    const { plan_id, quiz_session_id, promo_code, fbclid, fbclid_t, email_attr } = body;
+    const emailAttrMeta = parseEmailAttrMeta(email_attr);
     const currency: Currency = normalizeCurrency(body.currency);
     const planRow = PLANS[plan_id];
     if (!planRow) return json({ error: 'unknown plan' }, 400);
@@ -72,7 +84,7 @@ Deno.serve(async (req) => {
     // Reuse an existing customer; only create + link if absent (no overwrite of existing billing link).
     let customerId = urow?.stripe_customer_id as string | null;
     if (!customerId) {
-      const c = await stripe.customers.create({ email: clean, metadata: { user_id: userId } });
+      const c = await stripe.customers.create({ email: clean, metadata: { user_id: userId, ...emailAttrMeta } });
       customerId = c.id;
     }
     const updates: Record<string, unknown> = { linked_quiz_session_id: quiz_session_id };
@@ -152,6 +164,7 @@ Deno.serve(async (req) => {
         ...(clientIp ? { client_ip: clientIp } : {}),
         ...(clientUa ? { client_ua: clientUa } : {}),
         event_source_url: eventSourceUrl,
+        ...emailAttrMeta,
       },
     });
     const inv = sub.latest_invoice as Stripe.Invoice;

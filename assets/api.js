@@ -14,9 +14,24 @@ window.API = (function () {
       return await r.json();
     } catch (e) { return { error: String(e) }; }
   }
+  function readCookie(name) {
+    try {
+      const parts = (document.cookie || "").split(";");
+      for (const raw of parts) {
+        const eq = raw.indexOf("=");
+        if (eq <= 0) continue;
+        if (raw.slice(0, eq).trim() === name) return decodeURIComponent(raw.slice(eq + 1).trim());
+      }
+    } catch (_) {}
+    return "";
+  }
   return {
     submitQuiz: (session) => call("submit-quiz", { session }),
-    createSubscription: (p) => call("create-subscription", p), // { plan_id, quiz_session_id }
+    createSubscription: (p) => {
+      const emAttr = readCookie("em_attr");
+      const payload = emAttr && !p.email_attr ? { ...p, email_attr: emAttr } : p;
+      return call("create-subscription", payload);
+    }, // { plan_id, quiz_session_id }
     chargeUpsell: (p) => call("charge-upsell", p),             // { subscriptionId, checkoutToken, upsell_id }
     loginLink: (p) => call("login-link", p),                   // { subscriptionId, checkoutToken }
   };
