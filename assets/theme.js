@@ -46,7 +46,7 @@
       // Swap logos: green uses logo.webp (old green mark), brown uses logo2.webp.
       document.querySelectorAll("img").forEach(function (i) {
         var s = i.getAttribute("src") || "";
-        if (/logo2?\.webp/.test(s)) i.setAttribute("src", green ? "assets/logo.webp" : "assets/logo2.webp");
+        if (/logo2?\.webp/.test(s)) i.setAttribute("src", s.replace(/logo2?\.webp/, green ? "logo.webp" : "logo2.webp"));
       });
       // Carry the theme across the domain hop to the app on any static link.
       document.querySelectorAll('a[href*="app.taimotion.com"]').forEach(function (a) {
