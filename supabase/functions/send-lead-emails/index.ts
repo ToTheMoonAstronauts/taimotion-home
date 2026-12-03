@@ -209,10 +209,20 @@ function buildEmail(step: number, resumeUrl: string, unsubUrl: string, loc: Loc,
   };
 }
 
-async function sendOne(to: string, subject: string, html: string) {
+async function sendOne(to: string, subject: string, html: string, unsubUrl: string) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { 'Authorization': `Bearer ${RESEND}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: 'Tai Motion <hello@taimotion.com>', to: [to], subject, html }),
+    body: JSON.stringify({
+      from: 'Tai Motion <hello@taimotion.com>',
+      reply_to: 'hello@taimotion.com',
+      to: [to],
+      subject,
+      html,
+      headers: {
+        'List-Unsubscribe': `<${unsubUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    }),
   });
   if (!r.ok) console.log('[lead-email] resend ' + r.status + ' ' + (await r.text()));
   return r.ok;
@@ -236,7 +246,7 @@ Deno.serve(async (req) => {
     const results = [];
     for (const step of [1, 2, 3, 4]) {
       const { subject, html } = buildEmail(step, resumeUrl, unsubUrl, loc, previewName, ['lose_weight', 'lower_stress']);
-      const ok = await sendOne(preview, `[Preview • ${loc} • email ${step}] ${subject}`, html);
+      const ok = await sendOne(preview, `[Preview • ${loc} • email ${step}] ${subject}`, html, unsubUrl);
       results.push({ step, subject, ok });
     }
     return json({ preview: preview, locale: loc, results });
@@ -264,7 +274,7 @@ Deno.serve(async (req) => {
       const tok = await sign(row.email);
       const unsubUrl = `${SB_URL}/functions/v1/lead-unsubscribe?e=${b64url(row.email)}&t=${tok}`;
       const { subject, html } = buildEmail(step, resumeUrl, unsubUrl, loc, row.name, row.focus);
-      const ok = await sendOne(row.email, subject, html);
+      const ok = await sendOne(row.email, subject, html, unsubUrl);
       if (ok) sent++; else await svc.from('email_sends').delete().eq('id', ins[0].id);   // let it retry next run
     }
   }
